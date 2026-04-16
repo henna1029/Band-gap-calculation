@@ -1,0 +1,154 @@
+import matplotlib.pyplot as plt
+import pandas as pd
+import numpy as np
+
+%matplotlib inline
+
+plt.rcParams["figure.dpi"] = 150
+plt.rcParams["figure.facecolor"] = "white"
+plt.rcParams["figure.figsize"] = (5, 6)
+
+# =========================
+# read csv
+# =========================
+df = pd.read_csv("band.csv")
+
+required_cols = ["x", "y", "Point"] + [f"c{i}" for i in range(1, 45)]
+missing_cols = [col for col in required_cols if col not in df.columns]
+if missing_cols:
+    raise ValueError(f"Missing columns: {missing_cols}")
+
+df["Point"] = df["Point"].astype(int)
+
+# =========================
+# orbital groups: Zn_s / Zn_p / Zn_d
+# =========================
+orbital_groups = {
+    r"S p$_z$": [30, 34, 38, 42],
+    r"S p$_x$": [31, 35, 39, 43],
+    r"S p$_y$": [32, 36, 40, 44],
+}
+orbital_colors = {
+    r"S p$_z$": "#87CEFA",
+    r"S p$_x$": "#DDA0DD",
+    r"S p$_y$": "#F0E68C",
+}
+# =========================
+# rebuild band curves from Point
+# =========================
+grouped = {
+    p: g.reset_index(drop=True)
+    for p, g in df.groupby("Point", sort=True)
+}
+point_list = sorted(grouped.keys())
+n_bands = min(len(grouped[p]) for p in point_list)
+
+# =========================
+# plot band curves
+# =========================
+for band_idx in range(n_bands):
+    x_vals = []
+    y_vals = []
+
+    for p in point_list:
+        row = grouped[p].iloc[band_idx]
+        x_vals.append(row["x"])
+        y_vals.append(row["y"] - 7.8789)
+
+    x_vals = np.array(x_vals, dtype=float)
+    y_vals = np.array(y_vals, dtype=float)
+
+    sort_idx = np.argsort(x_vals)
+    x_vals = x_vals[sort_idx]
+    y_vals = y_vals[sort_idx]
+
+    plt.plot(x_vals, y_vals, linewidth=0.8, alpha=0.45, color="lightgray", zorder=1)
+
+# =========================
+# bubble plot
+# =========================
+x_all = df["x"].to_numpy(dtype=float)
+y_all = df["y"].to_numpy(dtype=float) - 7.8789
+
+bubble_scale = 180
+bubble_alpha = 0.1
+
+for group_name, state_list in orbital_groups.items():
+    cols = [f"c{i}" for i in state_list]
+    weight = df[cols].sum(axis=1).to_numpy(dtype=float)
+
+    plt.scatter(
+        x_all,
+        y_all,
+        s=np.abs(weight) * bubble_scale,
+        alpha=bubble_alpha,
+        color=orbital_colors[group_name],
+        edgecolors="none",
+        label=group_name,
+        zorder=2
+    )
+
+# =========================
+# symmetry lines and labels
+# =========================
+plt.axvline(0.0000, linewidth=0.75, color='k', alpha=0.5)
+plt.axvline(1.0950, linewidth=0.75, color='k', alpha=0.5)
+plt.axvline(2.9368, linewidth=0.75, color='k', alpha=0.5)
+plt.axvline(5.0725, linewidth=0.75, color='k', alpha=0.5)
+
+plt.axhline(0, linestyle=(0, (5, 5)), linewidth=0.75, color='k', alpha=0.5)
+
+ax = plt.gca()
+
+ax.set_xticks([0, 1.0950, 2.9368, 5.0725])
+ax.set_xticklabels([r'H$_0$', 'L', r'$\Gamma$', r'S$_0$'])
+
+ax.set_yticks(np.arange(-2, 4.1, 1.0))
+
+ax.set_xticks(np.arange(0, 5.0725 + 0.2, 0.2), minor=True)
+ax.set_yticks(np.arange(-2, 4.0 + 0.2, 0.2), minor=True)
+
+ax.tick_params(axis='both', which='major',
+               direction='in', top=True, right=True,
+               length=5, width=0.8)
+
+ax.tick_params(axis='both', which='minor',
+               direction='in', top=True, right=True,
+               length=2.5, width=0.6)
+
+ax.tick_params(axis='x', which='major', labelsize=12)
+ax.tick_params(axis='y', which='major', labelsize=12)
+
+plt.xlim(0, 5.0725)
+plt.ylim(-2, 4)
+plt.ylabel(r"$E - E_{\mathrm{F}}$ (eV)", fontsize=14)
+plt.text(1.6, 4.2, 'Band structure', fontsize=14, fontweight='bold')
+
+# =========================
+# legend
+# =========================
+from matplotlib.lines import Line2D
+
+from matplotlib.lines import Line2D
+
+legend_elements = [
+    Line2D([0], [0], marker='o', color='w', label=r'S p$_z$',
+           markerfacecolor='#87CEFA', markersize=8),
+    Line2D([0], [0], marker='o', color='w', label=r'S p$_x$',
+           markerfacecolor='#DDA0DD', markersize=8),
+    Line2D([0], [0], marker='o', color='w', label=r'S p$_y$',
+           markerfacecolor='#F0E68C', markersize=8),
+]
+plt.legend(
+    handles=legend_elements,
+    loc='lower left',
+    bbox_to_anchor=(1.02, 0.0),
+    fontsize=12,
+    frameon=False,
+    borderaxespad=0
+)
+
+plt.subplots_adjust(right=0.8)
+plt.tight_layout()
+plt.savefig("fatband_S_P.png", dpi=600, bbox_inches="tight")
+plt.show()
